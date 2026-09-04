@@ -1,0 +1,95 @@
+# zionpe/zionpe-php
+
+ZionPe Payments for PHP 8. Signed checkout sessions, signed session reads, refunds and webhook verification. Needs only `curl` and `json`.
+
+```bash
+composer require zionpe/zionpe-php
+```
+
+## Setup
+
+```php
+use ZionPe\ZionPe;
+
+$zionpe = new ZionPe(getenv('ZIONPE_SITE_KEY'), getenv('ZIONPE_SITE_SECRET'));
+```
+
+Both values are on **Dashboard → ZionPe Payments → Custom Website** (live) and **Developers → Sandbox** (sandbox). Every request is signed for you.
+
+## Check the signing works
+
+```php
+$zionpe->ping(); // returns the ping response, throws ZionPeException otherwise
+```
+
+## Create a checkout session
+
+Amounts are in the main unit: `29.99` is £29.99.
+
+```php
+$session = $zionpe->createCheckoutSession([
+    'line_items'     => [['name' => 'Premium Plan', 'amount' => 29.99, 'quantity' => 1]],
+    'currency'       => 'GBP',
+    'customer_email' => $order->email,
+    'success_url'    => 'https://yoursite.com/orders/' . $order->id . '/thanks',
+    'cancel_url'     => 'https://yoursite.com/cart',
+    'metadata'       => ['order_id' => (string) $order->id],
+], 'order-' . $order->id); // idempotency key: a retry returns the same session
+
+header('Location: ' . $session['checkout_url'], true, 303);
+exit;
+```
+
+## Read a session from your server
+
+```php
+$s = $zionpe->retrieveCheckoutSession($sessionId);
+if ($s['status'] === 'completed' && $s['metadata']['order_id'] === (string) $order->id) { /* paid */ }
+```
+
+## Refund
+
+```php
+$zionpe->createRefund('pi_…', 10.00, 'Damaged item');
+```
+
+## Webhooks
+
+```php
+use ZionPe\ZionPe;
+use ZionPe\ZionPeException;
+
+$raw = file_get_contents('php://input');
+try {
+    $event = ZionPe::constructWebhookEvent($raw, $_SERVER['HTTP_X_ZIONPE_SIGNATURE'] ?? null, getenv('ZIONPE_WEBHOOK_SECRET'));
+} catch (ZionPeException $e) {
+    http_response_code(400);
+    exit('bad signature');
+}
+if (already_seen($event['id'])) { http_response_code(200); exit; }
+remember($event['id']);
+
+if ($event['type'] === 'checkout.session.completed') {
+    fulfil($event['data']['object']['metadata']['order_id'] ?? null, $event['data']['object']);
+}
+http_response_code(200);
+```
+
+## Laravel
+
+Bind it once and inject it:
+
+```php
+// AppServiceProvider::register()
+$this->app->singleton(ZionPe::class, fn () => new ZionPe(config('services.zionpe.key'), config('services.zionpe.secret')));
+```
+
+Exclude `/webhooks/zionpe` from CSRF and read `$request->getContent()` as the raw body.
+
+## Errors
+
+Every failed call throws `ZionPeException` with `errorCode` (stable, e.g. `signature_invalid`, `rate_limited`), `status` and `body`. Full list: https://docs.zionpe.com/api-reference/errors
+
+## License
+
+MIT

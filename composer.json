@@ -1,0 +1,16 @@
+{
+  "name": "zionpe/zionpe-php",
+  "description": "ZionPe Payments for PHP: signed checkout sessions, session reads, refunds and webhook verification. No dependencies beyond curl and json.",
+  "type": "library",
+  "license": "MIT",
+  "homepage": "https://docs.zionpe.com/api-reference",
+  "require": {
+    "php": ">=8.0",
+    "ext-curl": "*",
+    "ext-json": "*"
+  },
+  "autoload": {
+    "psr-4": { "ZionPe\\": "src/" }
+  },
+  "keywords": ["zionpe", "payments", "checkout", "webhooks"]
+}
