@@ -93,3 +93,30 @@ Every failed call throws `ZionPeException` with `errorCode` (stable, e.g. `signa
 ## License
 
 MIT
+
+---
+
+# ZionPe Billing
+
+```php
+$billing = new \ZionPe\Billing(getenv('ZIONPE_BILLING_KEY')); // zionpe_live_sk_… or zionpe_test_sk_…
+
+$customer = $billing->customers()->create(['email' => 'ada@example.com', 'name' => 'Ada Lovelace']);
+$plan     = $billing->plans()->create(['name' => 'Pro', 'product_family' => 'saas', 'amount' => 19, 'currency' => 'GBP', 'interval' => 'monthly']);
+$sub      = $billing->subscriptions()->create(['customer' => $customer['id'], 'plan' => $plan['id']]);
+
+$invoice  = $billing->invoices()->list(['subscription_id' => $sub['id']])['data'][0];
+$link     = $billing->checkoutSessions()->create(['type' => 'invoice', 'invoice' => $invoice['id']]);
+echo $link['url']; // a ZionPe Billing pay page on your domain
+
+$billing->subscriptions()->action($sub['id'], 'cancel', ['at_period_end' => true]);
+$billing->invoices()->action($invoice['id'], 'record-payment', ['method' => 'bank_transfer', 'reference' => 'BACS-1042']);
+```
+
+Money is in the main unit (`19` is £19.00). Every write sends an `Idempotency-Key` (pass your own as the last argument). Errors throw `\ZionPe\ZionPeException` with `errorCode` and `status`.
+
+Webhooks (`billing.*` events) verify with the same helper as Payments:
+
+```php
+$event = \ZionPe\Billing::constructWebhookEvent(file_get_contents('php://input'), $_SERVER['HTTP_X_ZIONPE_SIGNATURE'] ?? null, getenv('ZIONPE_BILLING_WHSEC'));
+```
