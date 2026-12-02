@@ -88,7 +88,7 @@ Exclude `/webhooks/zionpe` from CSRF and read `$request->getContent()` as the ra
 
 ## Errors
 
-Every failed call throws `ZionPeException` with `errorCode` (stable, e.g. `signature_invalid`, `rate_limited`), `status` and `body`. Full list: https://docs.zionpe.com/api-reference/errors
+Every failed call throws `ZionPeException` with `errorCode` (stable, e.g. `signature_invalid`, `rate_limited`, `custom_api_requires_pro`), `status` and `body`. `custom_api_requires_pro` (403) means live payments need ZionPe Payments Pro; sandbox keys work on every plan. Full list: https://docs.zionpe.com/api-reference/errors
 
 ## License
 
